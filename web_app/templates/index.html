@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estimate — House Price Predictor</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+    <div class="grid-overlay"></div>
+
+    <header class="site-header">
+        <div class="header-inner">
+            <div class="brand">
+                <span class="brand-mark">⌂</span>
+                <span class="brand-text">ESTIMATE</span>
+            </div>
+            <span class="brand-tagline">Property valuation, computed</span>
+        </div>
+    </header>
+
+    <main class="layout">
+
+        <!-- LEFT: Hero / explanation -->
+        <section class="intro">
+            <p class="eyebrow">Plot No. 01 — Input Specification</p>
+            <h1>Draft your property.<br>Get its number.</h1>
+            <p class="lede">
+                Enter the building's specifications below — area, rooms,
+                age, and condition. A regression model trained on 1,000
+                property records returns an estimated market value.
+            </p>
+
+            <dl class="spec-list">
+                <div class="spec-row">
+                    <dt>Model</dt>
+                    <dd>Gradient Boosting Regressor</dd>
+                </div>
+                <div class="spec-row">
+                    <dt>Accuracy (R²)</dt>
+                    <dd>0.98</dd>
+                </div>
+                <div class="spec-row">
+                    <dt>Avg. error</dt>
+                    <dd>± ₹24,000</dd>
+                </div>
+                <div class="spec-row">
+                    <dt>Training set</dt>
+                    <dd>1,000 records</dd>
+                </div>
+            </dl>
+
+            {% if prediction %}
+            <div class="result-card" id="result">
+                <p class="result-label">Estimated value</p>
+                <p class="result-value">{{ prediction }}</p>
+                <p class="result-footnote">
+                    Based on {{ form_data['area'] }} sqft ·
+                    {{ form_data['bedrooms'] }} bed ·
+                    {{ form_data['location'] }} ·
+                    {{ form_data['condition'] }} condition
+                </p>
+            </div>
+            {% endif %}
+
+            {% if error %}
+            <div class="error-card">
+                <p class="error-label">Could not compute estimate</p>
+                <p class="error-detail">{{ error }}</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- RIGHT: Form -->
+        <section class="form-panel">
+            <form method="POST" action="/predict" class="property-form">
+
+                <div class="field-group">
+                    <label for="area">
+                        <span class="field-num">01</span>
+                        Plot area
+                        <span class="field-unit">sqft</span>
+                    </label>
+                    <input type="number" id="area" name="area" min="500" max="5000"
+                           value="{{ form_data['area'] if form_data else 1500 }}"
+                           required>
+                </div>
+
+                <div class="field-row">
+                    <div class="field-group">
+                        <label for="bedrooms">
+                            <span class="field-num">02</span>
+                            Bedrooms
+                        </label>
+                        <select id="bedrooms" name="bedrooms" required>
+                            {% for i in range(1, 6) %}
+                            <option value="{{ i }}" {% if form_data and form_data['bedrooms']|int == i %}selected{% endif %}>{{ i }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="bathrooms">
+                            <span class="field-num">03</span>
+                            Bathrooms
+                        </label>
+                        <select id="bathrooms" name="bathrooms" required>
+                            {% for i in range(1, 4) %}
+                            <option value="{{ i }}" {% if form_data and form_data['bathrooms']|int == i %}selected{% endif %}>{{ i }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field-row">
+                    <div class="field-group">
+                        <label for="floors">
+                            <span class="field-num">04</span>
+                            Floors
+                        </label>
+                        <select id="floors" name="floors" required>
+                            {% for i in range(1, 4) %}
+                            <option value="{{ i }}" {% if form_data and form_data['floors']|int == i %}selected{% endif %}>{{ i }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="field-group">
+                        <label for="garage">
+                            <span class="field-num">05</span>
+                            Garage spaces
+                        </label>
+                        <select id="garage" name="garage" required>
+                            {% for i in range(0, 3) %}
+                            <option value="{{ i }}" {% if form_data and form_data['garage']|int == i %}selected{% endif %}>{{ i }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label for="age">
+                        <span class="field-num">06</span>
+                        Building age
+                        <span class="field-unit">years</span>
+                    </label>
+                    <input type="range" id="age" name="age" min="0" max="50"
+                           value="{{ form_data['age'] if form_data else 10 }}"
+                           oninput="document.getElementById('ageVal').textContent = this.value">
+                    <output id="ageVal" class="range-output">{{ form_data['age'] if form_data else 10 }}</output>
+                </div>
+
+                <div class="field-group">
+                    <label for="location">
+                        <span class="field-num">07</span>
+                        Location type
+                    </label>
+                    <div class="pill-group" data-name="location">
+                        {% set loc = form_data['location'] if form_data else 'Suburban' %}
+                        <input type="radio" name="location" id="loc-urban" value="Urban" {% if loc == 'Urban' %}checked{% endif %}>
+                        <label for="loc-urban" class="pill">Urban</label>
+
+                        <input type="radio" name="location" id="loc-suburban" value="Suburban" {% if loc == 'Suburban' %}checked{% endif %}>
+                        <label for="loc-suburban" class="pill">Suburban</label>
+
+                        <input type="radio" name="location" id="loc-rural" value="Rural" {% if loc == 'Rural' %}checked{% endif %}>
+                        <label for="loc-rural" class="pill">Rural</label>
+                    </div>
+                </div>
+
+                <div class="field-group">
+                    <label for="condition">
+                        <span class="field-num">08</span>
+                        Condition
+                    </label>
+                    <div class="pill-group" data-name="condition">
+                        {% set cond = form_data['condition'] if form_data else 'Good' %}
+                        <input type="radio" name="condition" id="cond-excellent" value="Excellent" {% if cond == 'Excellent' %}checked{% endif %}>
+                        <label for="cond-excellent" class="pill">Excellent</label>
+
+                        <input type="radio" name="condition" id="cond-good" value="Good" {% if cond == 'Good' %}checked{% endif %}>
+                        <label for="cond-good" class="pill">Good</label>
+
+                        <input type="radio" name="condition" id="cond-fair" value="Fair" {% if cond == 'Fair' %}checked{% endif %}>
+                        <label for="cond-fair" class="pill">Fair</label>
+
+                        <input type="radio" name="condition" id="cond-poor" value="Poor" {% if cond == 'Poor' %}checked{% endif %}>
+                        <label for="cond-poor" class="pill">Poor</label>
+                    </div>
+                </div>
+
+                <button type="submit" class="submit-btn">
+                    <span>Compute estimate</span>
+                    <span class="btn-arrow">→</span>
+                </button>
+
+            </form>
+        </section>
+
+    </main>
+
+    <footer class="site-footer">
+        <p>Built by Mohammad Sheran Asgar — Gradient Boosting model served via Flask</p>
+    </footer>
+
+</body>
+</html>
